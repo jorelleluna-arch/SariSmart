@@ -462,135 +462,210 @@ function StorePage() {
               </p>
             </div>
           ) : (
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {filteredProducts.map((product) => {
-                const variants = variantsByProduct[product.id] || [];
-                const selectedVariant = getSelectedVariant(product);
-                const availableStock = Number(
-                  selectedVariant?.stock_quantity || 0
-                );
+            <div className="grid items-start gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              
+{filteredProducts.map((product) => {
+  const variants = variantsByProduct[product.id] || [];
+  const selectedVariant = getSelectedVariant(product);
 
-                return (
-                  <article
-                    key={product.id}
-                    className="group overflow-hidden rounded-2xl border border-[#244B35]/10 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-md"
+  const availableStock = Number(
+    selectedVariant?.stock_quantity || 0
+  );
+
+  const threshold = Number(
+    selectedVariant?.low_stock_threshold || 0
+  );
+
+  const isLowStock =
+    availableStock > 0 && availableStock <= threshold;
+
+  return (
+    <article
+      key={product.id}
+      className="group flex flex-col overflow-hidden rounded-2xl border border-[#E7E4D9] bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-[#244B35]/20 hover:shadow-lg"
+    >
+      {/* Product Image */}
+      <div className="relative flex h-48 items-center justify-center overflow-hidden bg-[#F4F4ED]">
+
+        {product.image_url && (
+          <img
+            src={product.image_url}
+            alt={product.product_name}
+            className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-105"
+            onError={(event) => {
+              event.currentTarget.classList.add("hidden");
+              event.currentTarget.nextElementSibling?.classList.remove("hidden");
+            }}
+          />
+        )}
+
+        {/* Image placeholder / fallback */}
+        <div
+          className={`flex h-full w-full flex-col items-center justify-center gap-3 ${
+            product.image_url ? "hidden" : ""
+          }`}
+        >
+          <div className="rounded-2xl bg-white p-5 shadow-sm">
+            <Package
+              size={38}
+              strokeWidth={1.4}
+              className="text-[#244B35]/40"
+            />
+          </div>
+
+          <span className="text-xs font-medium text-gray-400">
+            Product photo coming soon
+          </span>
+        </div>
+
+        {/* Category Badge */}
+        <span className="absolute left-3 top-3 rounded-full border border-white/70 bg-white/95 px-3 py-1.5 text-[10px] font-bold text-[#244B35] shadow-sm">
+          {product.category_name || "General"}
+        </span>
+
+        {/* Stock Badge */}
+        {selectedVariant && (
+          <span
+            className={`absolute right-3 top-3 rounded-full px-3 py-1.5 text-[10px] font-bold shadow-sm ${
+              availableStock === 0
+                ? "bg-red-100 text-red-700"
+                : isLowStock
+                ? "bg-amber-100 text-amber-700"
+                : "bg-[#E8EFE8] text-[#244B35]"
+            }`}
+          >
+            {availableStock === 0
+              ? "Out of Stock"
+              : isLowStock
+              ? "Low Stock"
+              : "Available"}
+          </span>
+        )}
+      </div>
+
+      {/* Product Information */}
+      <div className="flex flex-1 flex-col p-5">
+
+        <div>
+          <h3 className="text-base font-bold leading-6 text-[#244B35]">
+            {product.product_name}
+          </h3>
+
+          <p className="mt-1 line-clamp-2 min-h-10 text-xs leading-5 text-gray-500">
+            {product.description ||
+              "Everyday essential available at your neighborhood store."}
+          </p>
+        </div>
+
+        {variants.length > 0 ? (
+          <>
+            {/* Variant Selection */}
+            <div className="mt-4">
+              <label className="mb-2 block text-xs font-bold text-gray-600">
+                Select Product Variant
+              </label>
+
+              <select
+                value={selectedVariant?.id || ""}
+                onChange={(event) =>
+                  setSelectedVariants((current) => ({
+                    ...current,
+                    [product.id]: event.target.value,
+                  }))
+                }
+                className="w-full rounded-xl border border-gray-200 bg-[#FAF9F4] px-3 py-3 text-sm text-[#24372D] outline-none transition focus:border-[#244B35] focus:ring-2 focus:ring-[#244B35]/10"
+              >
+                {variants.map((variant) => (
+                  <option
+                    key={variant.id}
+                    value={variant.id}
                   >
-                    <div className="relative flex h-44 items-center justify-center overflow-hidden bg-[#F3F3EB]">
-                      {product.image_url ? (
-                        <img
-                          src={product.image_url}
-                          alt={product.product_name}
-                          className="h-full w-full object-contain p-5 transition duration-300 group-hover:scale-105"
-                          onError={(event) => {
-                            event.currentTarget.style.display = "none";
-                          }}
-                        />
-                      ) : (
-                        <div className="text-center text-[#244B35]/30">
-                          <Package
-                            size={48}
-                            className="mx-auto mb-2"
-                          />
-                          <span className="text-xs font-medium">
-                            SariSmart Product
-                          </span>
-                        </div>
-                      )}
+                    {variant.variant_name} — {money(variant.retail_price)}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-                      <span className="absolute left-3 top-3 rounded-full bg-white/90 px-3 py-1 text-[10px] font-semibold text-[#244B35] shadow-sm">
-                        {product.category_name || "General"}
-                      </span>
-                    </div>
+            {/* Price and Available Stock */}
+            <div className="mt-4 flex items-end justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400">
+                  Price
+                </p>
 
-                    <div className="p-4">
-                      <h3 className="font-bold text-[#244B35]">
-                        {product.product_name}
-                      </h3>
+                <p className="mt-1 text-xl font-extrabold text-[#244B35]">
+                  {money(selectedVariant?.retail_price)}
+                </p>
 
-                      <p className="mt-1 min-h-9 text-xs leading-relaxed text-gray-500">
-                        {product.description || "Everyday store essential."}
-                      </p>
+                <p className="mt-0.5 text-[11px] text-gray-400">
+                  Per {selectedVariant?.unit_label || "unit"}
+                </p>
+              </div>
 
-                      {variants.length > 0 ? (
-                        <>
-                          <label className="mb-1.5 mt-3 block text-xs font-semibold text-gray-600">
-                            Choose variant
-                          </label>
+              <div className="text-right">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400">
+                  Available Stock
+                </p>
 
-                          <select
-                            value={selectedVariant?.id || ""}
-                            onChange={(event) =>
-                              setSelectedVariants((current) => ({
-                                ...current,
-                                [product.id]: event.target.value,
-                              }))
-                            }
-                            className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#244B35]"
-                          >
-                            {variants.map((variant) => (
-                              <option
-                                key={variant.id}
-                                value={variant.id}
-                              >
-                                {variant.variant_name}
-                                {" — "}
-                                {money(variant.retail_price)}
-                              </option>
-                            ))}
-                          </select>
+                <p
+                  className={`mt-1 text-sm font-bold ${
+                    availableStock === 0
+                      ? "text-red-600"
+                      : isLowStock
+                      ? "text-amber-600"
+                      : "text-green-700"
+                  }`}
+                >
+                  {availableStock} units
+                </p>
 
-                          <div className="mt-3 flex items-center justify-between">
-                            <div>
-                              <p className="text-lg font-bold text-[#244B35]">
-                                {money(selectedVariant?.retail_price)}
-                              </p>
-                              <p className="text-[11px] text-gray-500">
-                                {selectedVariant?.unit_label || "per unit"}
-                              </p>
-                            </div>
+                {isLowStock && (
+                  <p className="mt-0.5 text-[10px] text-amber-600">
+                    Running low
+                  </p>
+                )}
+              </div>
+            </div>
 
-                            <span
-                              className={`text-xs font-semibold ${
-                                availableStock > 0
-                                  ? availableStock <=
-                                    Number(
-                                      selectedVariant?.low_stock_threshold || 0
-                                    )
-                                    ? "text-amber-600"
-                                    : "text-green-700"
-                                  : "text-red-600"
-                              }`}
-                            >
-                              {availableStock > 0
-                                ? `${availableStock} in stock`
-                                : "Out of stock"}
-                            </span>
-                          </div>
+            {/* Add to Cart */}
+            <button
+              onClick={() => addToCart(selectedVariant)}
+              disabled={
+                cartLoading ||
+                !selectedVariant ||
+                availableStock <= 0
+              }
+              className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#244B35] px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#193A28] disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-500"
+            >
+              <Plus size={17} />
 
-                          <button
-                            onClick={() =>
-                              addToCart(selectedVariant)
-                            }
-                            disabled={
-                              cartLoading ||
-                              !selectedVariant ||
-                              availableStock <= 0
-                            }
-                            className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#244B35] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#193926] disabled:cursor-not-allowed disabled:bg-gray-300"
-                          >
-                            <Plus size={16} />
-                            Add to Cart
-                          </button>
-                        </>
-                      ) : (
-                        <div className="mt-4 rounded-xl bg-gray-50 p-3 text-center text-xs text-gray-500">
-                          No active variants available.
-                        </div>
-                      )}
-                    </div>
-                  </article>
-                );
-              })}
+              {availableStock > 0
+                ? "Add to Cart"
+                : "Currently Unavailable"}
+            </button>
+          </>
+        ) : (
+          /* No Active Variants */
+          <div className="mt-5 rounded-xl border border-dashed border-gray-200 bg-[#FAF9F4] p-4 text-center">
+            <Package
+              size={23}
+              className="mx-auto mb-2 text-gray-300"
+            />
+
+            <p className="text-xs font-semibold text-gray-500">
+              No active variants available
+            </p>
+
+            <p className="mt-1 text-[10px] text-gray-400">
+              Please check back later.
+            </p>
+          </div>
+        )}
+      </div>
+    </article>
+  );
+})}
+
             </div>
           )}
         </section>
@@ -606,173 +681,290 @@ function StorePage() {
       </main>
 
       {/* Cart drawer */}
+      
+      {/* Redesigned Cart Drawer */}
       {cartOpen && (
         <div className="fixed inset-0 z-50 flex justify-end">
+          {/* Overlay */}
           <button
             aria-label="Close cart"
             onClick={() => setCartOpen(false)}
-            className="absolute inset-0 bg-black/40"
+            className="absolute inset-0 bg-[#24372D]/50 backdrop-blur-[2px]"
           />
 
-          <aside className="relative flex h-full w-full max-w-md flex-col bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-gray-100 p-5">
-              <div>
-                <h2 className="text-xl font-bold text-[#244B35]">
-                  Your Cart
-                </h2>
-                <p className="mt-0.5 text-xs text-gray-500">
-                  {cartCount} item(s) in your cart
-                </p>
+          <aside className="relative flex h-full w-full max-w-md flex-col bg-[#FAF9F4] shadow-2xl">
+
+            {/* Cart Header */}
+            <div className="flex items-center justify-between border-b border-[#E7E4D9] bg-white px-5 py-5">
+              <div className="flex items-center gap-3">
+                <div className="rounded-xl bg-[#E8EFE8] p-2.5 text-[#244B35]">
+                  <ShoppingCart size={21} />
+                </div>
+
+                <div>
+                  <h2 className="text-lg font-extrabold text-[#244B35]">
+                    Your Shopping Cart
+                  </h2>
+
+                  <p className="mt-0.5 text-xs text-gray-500">
+                    {cartCount} {cartCount === 1 ? "item" : "items"} selected
+                  </p>
+                </div>
               </div>
 
               <button
                 onClick={() => setCartOpen(false)}
-                className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"
+                className="rounded-xl p-2 text-gray-500 transition hover:bg-gray-100 hover:text-[#244B35]"
               >
-                <X size={20} />
+                <X size={21} />
               </button>
             </div>
 
+            {/* Cart Contents */}
             <div className="flex-1 overflow-y-auto p-5">
+
               {cartItems.length === 0 ? (
-                <div className="py-16 text-center">
-                  <ShoppingCart
-                    size={42}
-                    className="mx-auto mb-3 text-gray-300"
-                  />
-                  <h3 className="font-bold text-gray-700">
+                /* Empty Cart */
+                <div className="flex h-full flex-col items-center justify-center text-center">
+                  <div className="rounded-full bg-white p-6 shadow-sm">
+                    <ShoppingCart
+                      size={43}
+                      strokeWidth={1.5}
+                      className="text-[#244B35]/40"
+                    />
+                  </div>
+
+                  <h3 className="mt-5 text-lg font-bold text-[#244B35]">
                     Your cart is empty
                   </h3>
-                  <p className="mt-1 text-sm text-gray-400">
-                    Add some products to get started.
+
+                  <p className="mt-2 max-w-xs text-sm leading-6 text-gray-500">
+                    Looks like you haven't added anything yet.
+                    Explore our products and find your everyday essentials!
                   </p>
 
                   <button
                     onClick={() => setCartOpen(false)}
-                    className="mt-5 rounded-xl bg-[#244B35] px-4 py-2.5 text-sm font-semibold text-white"
+                    className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#244B35] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#193A28]"
                   >
                     Continue Shopping
+                    <ArrowRight size={16} />
                   </button>
                 </div>
               ) : (
                 <div className="space-y-4">
-                  {cartItems.map((item) => (
-                    <div
-                      key={item.variant_id}
-                      className="rounded-xl border border-gray-100 p-3"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <h3 className="truncate font-bold text-[#244B35]">
-                            {item.product_name}
-                          </h3>
-                          <p className="mt-0.5 text-xs text-gray-500">
-                            {item.variant_name} · {item.unit_label}
-                          </p>
-                          <p className="mt-2 text-sm font-semibold text-[#D48A43]">
-                            {money(item.retail_price)}
-                          </p>
-                        </div>
 
-                        <button
-                          onClick={() =>
-                            removeCartItem(item.variant_id)
-                          }
-                          disabled={cartLoading}
-                          className="rounded-lg p-2 text-gray-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
-                          title="Remove item"
-                        >
-                          <Trash2 size={17} />
-                        </button>
-                      </div>
+                  <div className="mb-2 flex items-center justify-between">
+                    <p className="text-xs font-bold uppercase tracking-wider text-gray-500">
+                      Selected Products
+                    </p>
 
-                      <div className="mt-3 flex items-center justify-between">
-                        <div className="flex items-center gap-3">
+                    <span className="text-xs font-semibold text-[#244B35]">
+                      {cartItems.length} product(s)
+                    </span>
+                  </div>
+
+                  {cartItems.map((item) => {
+                    const quantity = Number(item.quantity || 0);
+                    const stock = Number(item.stock_quantity || 0);
+
+                    const unavailable = stock <= 0 || quantity > stock;
+
+                    return (
+                      <div
+                        key={item.variant_id}
+                        className="rounded-2xl border border-[#E7E4D9] bg-white p-4 shadow-sm"
+                      >
+
+                        {/* Product Information */}
+                        <div className="flex items-start gap-3">
+
+                          <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#F3F3EB]">
+                            {item.image_url ? (
+                              <img
+                                src={item.image_url}
+                                alt={item.product_name}
+                                className="h-full w-full object-cover object-center"
+                              />
+                            ) : (
+                              <Package
+                                size={30}
+                                strokeWidth={1.4}
+                                className="text-[#244B35]/35"
+                              />
+                            )}
+                          </div>
+
+                          <div className="min-w-0 flex-1">
+                            <h3 className="font-bold leading-5 text-[#244B35]">
+                              {item.product_name}
+                            </h3>
+
+                            <p className="mt-1 text-xs text-gray-500">
+                              {item.variant_name}
+                            </p>
+
+                            <p className="mt-1 text-[11px] text-gray-400">
+                              Per {item.unit_label || "unit"}
+                            </p>
+
+                            <p className="mt-2 font-bold text-[#D48A43]">
+                              {money(item.retail_price)}
+                            </p>
+                          </div>
+
+                          {/* Remove Item */}
                           <button
                             onClick={() =>
-                              updateCartQuantity(
-                                item.variant_id,
-                                Number(item.quantity) - 1
-                              )
+                              removeCartItem(item.variant_id)
                             }
                             disabled={cartLoading}
-                            className="rounded-lg border border-gray-200 p-1.5 text-gray-600 hover:bg-gray-50 disabled:opacity-50"
+                            title="Remove item"
+                            className="shrink-0 rounded-lg p-2 text-gray-400 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
                           >
-                            <Minus size={14} />
-                          </button>
-
-                          <span className="min-w-5 text-center text-sm font-bold">
-                            {item.quantity}
-                          </span>
-
-                          <button
-                            onClick={() =>
-                              updateCartQuantity(
-                                item.variant_id,
-                                Number(item.quantity) + 1
-                              )
-                            }
-                            disabled={
-                              cartLoading ||
-                              Number(item.quantity) >=
-                                Number(item.stock_quantity)
-                            }
-                            className="rounded-lg border border-gray-200 p-1.5 text-gray-600 hover:bg-gray-50 disabled:opacity-40"
-                          >
-                            <Plus size={14} />
+                            <Trash2 size={17} />
                           </button>
                         </div>
 
-                        <p className="text-sm font-bold text-[#244B35]">
-                          {money(
-                            Number(item.retail_price) *
-                              Number(item.quantity)
-                          )}
-                        </p>
-                      </div>
+                        {/* Quantity and Line Total */}
+                        <div className="mt-4 flex items-center justify-between border-t border-gray-100 pt-3">
 
-                      {Number(item.quantity) >
-                        Number(item.stock_quantity) && (
-                        <p className="mt-2 text-xs text-red-600">
-                          The available stock has changed. Please adjust
-                          the quantity.
-                        </p>
-                      )}
-                    </div>
-                  ))}
+                          <div>
+                            <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                              Quantity
+                            </p>
+
+                            <div className="flex items-center gap-3">
+                              <button
+                                onClick={() =>
+                                  updateCartQuantity(
+                                    item.variant_id,
+                                    quantity - 1
+                                  )
+                                }
+                                disabled={cartLoading}
+                                className="rounded-lg border border-gray-200 p-2 text-gray-600 transition hover:border-[#244B35] hover:bg-[#E8EFE8] disabled:opacity-40"
+                              >
+                                <Minus size={14} />
+                              </button>
+
+                              <span className="min-w-5 text-center text-sm font-bold text-[#244B35]">
+                                {quantity}
+                              </span>
+
+                              <button
+                                onClick={() =>
+                                  updateCartQuantity(
+                                    item.variant_id,
+                                    quantity + 1
+                                  )
+                                }
+                                disabled={
+                                  cartLoading ||
+                                  quantity >= stock
+                                }
+                                className="rounded-lg border border-gray-200 p-2 text-gray-600 transition hover:border-[#244B35] hover:bg-[#E8EFE8] disabled:opacity-40"
+                              >
+                                <Plus size={14} />
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="text-right">
+                            <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                              Item Total
+                            </p>
+
+                            <p className="text-base font-extrabold text-[#244B35]">
+                              {money(
+                                Number(item.retail_price) * quantity
+                              )}
+                            </p>
+                          </div>
+
+                        </div>
+
+                        {/* Stock Warning */}
+                        {unavailable && (
+                          <div className="mt-3 rounded-lg border border-red-100 bg-red-50 p-2.5 text-xs text-red-700">
+                            {stock <= 0
+                              ? "This item is currently out of stock. Please remove it."
+                              : `Only ${stock} unit(s) available. Please adjust your quantity.`}
+                          </div>
+                        )}
+
+                      </div>
+                    );
+                  })}
+
                 </div>
               )}
             </div>
 
+            {/* Cart Summary */}
             {cartItems.length > 0 && (
-              <div className="border-t border-gray-100 p-5">
-                <div className="mb-4 flex justify-between text-sm">
-                  <span className="text-gray-500">Subtotal</span>
-                  <span className="font-bold text-[#244B35]">
+              <div className="border-t border-[#E7E4D9] bg-white p-5 shadow-[0_-5px_20px_rgba(0,0,0,0.03)]">
+
+                <div className="mb-4 flex items-center justify-between">
+                  <span className="text-sm font-medium text-gray-500">
+                    Subtotal
+                  </span>
+
+                  <span className="text-xl font-extrabold text-[#244B35]">
                     {money(cartSubtotal)}
                   </span>
                 </div>
 
-                <div className="rounded-xl bg-[#FAF9F4] p-3 text-xs leading-relaxed text-gray-500">
-                  Delivery fees and order details will be handled during
-                  checkout.
+                <div className="rounded-xl bg-[#FFF8EC] p-3">
+                  <p className="text-xs leading-5 text-[#8A623B]">
+                    Delivery fees and fulfillment details will be
+                    confirmed during checkout.
+                  </p>
                 </div>
 
+                {cartItems.some(
+                  (item) =>
+                    Number(item.stock_quantity) <= 0 ||
+                    Number(item.quantity) > Number(item.stock_quantity)
+                ) && (
+                  <p className="mt-3 text-xs font-medium text-red-600">
+                    Please resolve the stock issues before proceeding.
+                  </p>
+                )}
+
                 <button
-  onClick={() => {
-    setCartOpen(false);
-    navigate("/store/checkout");
-  }}
-  className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#244B35] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#193926]"
->
-  Proceed to Checkout
-  <ArrowRight size={17} />
-</button>
+                  onClick={() => {
+                    setCartOpen(false);
+                    navigate("/store/checkout");
+                  }}
+                  disabled={
+                    cartLoading ||
+                    cartItems.some(
+                      (item) =>
+                        Number(item.stock_quantity) <= 0 ||
+                        Number(item.quantity) > Number(item.stock_quantity)
+                    )
+                  }
+                  className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#244B35] px-4 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#193A28] disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-500"
+                >
+                  Proceed to Checkout
+                  <ArrowRight size={18} />
+                </button>
+
+                <button
+                  onClick={() => setCartOpen(false)}
+                  className="mt-3 w-full py-2 text-xs font-semibold text-gray-500 transition hover:text-[#244B35]"
+                >
+                  Continue Shopping
+                </button>
+
               </div>
             )}
+
           </aside>
         </div>
       )}
+
     </div>
   );
 }

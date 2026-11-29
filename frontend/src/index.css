@@ -1,12 +1,33 @@
 
 @import "tailwindcss";
 
+/* SariSmart Design System */
+:root {
+  font-family: Arial, Helvetica, sans-serif;
+  color: #24372D;
+  background: #FAF9F4;
+
+  --color-primary: #244B35;
+  --color-primary-dark: #193A28;
+  --color-accent: #D48A43;
+  --color-background: #FAF9F4;
+  --color-surface: #FFFFFF;
+  --color-border: #E7E4D9;
+  --color-text: #24372D;
+  --color-muted: #6B7280;
+
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+/* Global Reset */
 * {
   box-sizing: border-box;
 }
 
 html {
   scroll-behavior: smooth;
+  scroll-padding-top: 80px;
 }
 
 body {
@@ -14,10 +35,13 @@ body {
   min-width: 320px;
   min-height: 100vh;
   font-family: Arial, Helvetica, sans-serif;
-  background-color: #FAF9F4;
-  color: #24372D;
+  background-color: var(--color-background);
+  color: var(--color-text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
+/* Form Elements */
 button,
 input,
 select,
@@ -29,6 +53,69 @@ button {
   cursor: pointer;
 }
 
-a {
-  text-decoration: none;
+button:disabled {
+  cursor: not-allowed;
+}
+
+input,
+select,
+textarea {
+  max-width: 100%;
+}
+
+/* Links */
+@layer base {
+  a {
+    text-decoration: none;
+    color: inherit;
+  }
+}
+
+/* Images */
+img {
+  display: block;
+  max-width: 100%;
+}
+
+/* Text Selection */
+::selection {
+  background-color: #DCE9DD;
+  color: #244B35;
+}
+
+/* Keyboard Accessibility */
+:focus-visible {
+  outline: 2px solid #D48A43;
+  outline-offset: 3px;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #FAF9F4;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #C7D2C7;
+  border-radius: 20px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #244B35;
+}
+
+/* Respect reduced-motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
