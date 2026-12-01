@@ -140,7 +140,7 @@ export default function MyOrdersPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF9F4] px-5 py-7 md:px-8">
+    <div className="min-h-screen bg-[#FAF9F4] px-4 py-10 md:px-8 md:py-12">
       <div className="mx-auto max-w-6xl">
         <button
           onClick={() => navigate("/store")}
@@ -155,7 +155,7 @@ export default function MyOrdersPage() {
             <p className="text-sm font-semibold text-[#D48A43]">
               Your Purchases
             </p>
-            <h1 className="mt-1 text-3xl font-bold text-[#244B35]">
+            <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-[#244B35] md:text-4xl">
               My Orders
             </h1>
             <p className="mt-2 text-sm text-gray-500">
@@ -234,12 +234,12 @@ export default function MyOrdersPage() {
             {orders.map((order) => (
               <article
                 key={order.id}
-                className="rounded-2xl border border-[#244B35]/10 bg-white p-5 shadow-sm"
+                className="group relative overflow-hidden rounded-2xl border border-[#E7E4D9] border-l-4 border-l-[#D48A43] bg-white p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md md:p-6"
               >
                 <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="font-bold text-[#244B35]">
+                      <h2 className="text-base font-extrabold tracking-tight text-[#244B35]">
                         {order.order_number || `Order #${order.id}`}
                       </h2>
 

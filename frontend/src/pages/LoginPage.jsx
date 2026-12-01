@@ -82,10 +82,6 @@ export default function LoginPage() {
             Welcome Back!
           </h1>
 
-          <p className="mt-2 text-sm text-gray-500">
-            Log in to your SariSmart account.
-          </p>
-
           {location.state?.message && (
             <div className="mt-5 rounded-lg bg-green-50 p-3 text-sm text-green-700">
               {location.state.message}
@@ -168,12 +164,12 @@ export default function LoginPage() {
           </form>
 
           <p className="mt-7 text-center text-sm text-gray-500">
-            Don't have a customer account?{" "}
+            New User?{" "}
             <Link
               to="/register"
               className="font-bold text-[#244B35] hover:underline"
             >
-              Register here
+              Register
             </Link>
           </p>
 

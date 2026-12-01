@@ -177,7 +177,7 @@ export default function CheckoutPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF9F4] px-5 py-7 md:px-8">
+    <div className="min-h-screen bg-[#FAF9F4] px-4 py-8 md:px-8 md:py-12">
       <div className="mx-auto max-w-6xl">
         <button
           onClick={() => navigate("/store")}
@@ -191,8 +191,8 @@ export default function CheckoutPage() {
           <p className="text-sm font-semibold text-[#D48A43]">
             Almost There
           </p>
-          <h1 className="mt-1 text-3xl font-bold text-[#244B35]">
-            Checkout
+          <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-[#244B35] md:text-4xl">
+            Complete Your Order
           </h1>
           <p className="mt-2 text-sm text-gray-500">
             Review your items and provide your order information.
@@ -229,7 +229,7 @@ export default function CheckoutPage() {
           <div className="grid items-start gap-6 lg:grid-cols-[1.3fr_0.7fr]">
             <form
               onSubmit={handleSubmit}
-              className="space-y-6 rounded-2xl border border-[#244B35]/10 bg-white p-5 shadow-sm md:p-7"
+              className="space-y-7 rounded-3xl border border-[#E7E4D9] bg-white p-5 shadow-sm md:p-7"
             >
               <section>
                 <div className="mb-4 flex items-center gap-2">
@@ -374,7 +374,7 @@ export default function CheckoutPage() {
               <button
                 type="submit"
                 disabled={submitting || cartItems.length === 0}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#244B35] px-5 py-3.5 text-sm font-bold text-white transition hover:bg-[#193926] disabled:cursor-not-allowed disabled:bg-gray-300"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#244B35] px-5 py-4 text-sm font-extrabold text-white shadow-md transition duration-200 hover:-translate-y-0.5 hover:bg-[#193926] hover:shadow-lg disabled:cursor-not-allowed disabled:bg-gray-300 disabled:shadow-none"
               >
                 {submitting ? (
                   <>
@@ -390,7 +390,7 @@ export default function CheckoutPage() {
               </button>
             </form>
 
-            <aside className="rounded-2xl border border-[#244B35]/10 bg-white p-5 shadow-sm md:p-6">
+            <aside className="h-fit rounded-3xl border border-[#E7E4D9] bg-white p-5 shadow-sm md:sticky md:top-6 md:p-6">
               <h2 className="mb-5 font-bold text-[#244B35]">
                 Order Summary
               </h2>
