@@ -1,3 +1,4 @@
+import { useAuth } from "../context/AuthContext";
 import { useEffect, useMemo, useState } from "react";
 import {
   Search,
@@ -45,6 +46,7 @@ function money(value) {
 
 function StorePage() {
   const navigate = useNavigate();
+  const { logout } = useAuth();
 
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -243,10 +245,10 @@ function StorePage() {
     await updateCartQuantity(variantId, 0);
   };
 
-  const logout = () => {
-    sessionStorage.removeItem("sarismart_token");
-    window.location.href = "/login";
-  };
+  const handleLogout = () => {
+  logout();
+  navigate("/login", { replace: true });
+};
 
   const getSelectedVariant = (product) => {
     const variants = variantsByProduct[product.id] || [];
@@ -308,7 +310,7 @@ function StorePage() {
             </button>
 
             <button
-              onClick={logout}
+              onClick={handleLogout}
               className="flex items-center gap-1.5 rounded-xl px-2 py-2 text-sm text-gray-500 transition hover:bg-gray-100 hover:text-red-600"
               title="Log out"
             >
