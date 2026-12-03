@@ -21,7 +21,6 @@ import api from "../services/api";
 import DashboardSidebar from "../components/DashboardSidebar";
 
 
-// Get a local YYYY-MM-DD date string with an optional day offset.
 function getLocalDate(offsetDays = 0) {
   const now = new Date();
   now.setDate(now.getDate() + offsetDays);
@@ -34,7 +33,6 @@ function getLocalDate(offsetDays = 0) {
 }
 
 
-// Generate every YYYY-MM-DD date between startStr and endStr (inclusive).
 function buildDateRange(startStr, endStr) {
   if (!startStr || !endStr) return [];
 
@@ -57,7 +55,6 @@ function buildDateRange(startStr, endStr) {
 }
 
 
-// Format currency.
 function money(value) {
   return `₱${Number(value || 0).toLocaleString("en-PH", {
     minimumFractionDigits: 2,
@@ -66,7 +63,6 @@ function money(value) {
 }
 
 
-// Compact currency for chart Y-axis labels.
 function compactMoney(value) {
   const num = Number(value || 0);
   if (num >= 1_000_000) return `₱${(num / 1_000_000).toFixed(1)}M`;
@@ -75,11 +71,9 @@ function compactMoney(value) {
 }
 
 
-// Format date.
 function formatDate(value, short = false) {
   if (!value) return "—";
 
-  // Parse YYYY-MM-DD as a local date to avoid timezone shifts.
   const dateString = String(value).slice(0, 10);
   const parts = dateString.split("-");
 
@@ -104,22 +98,6 @@ function formatDate(value, short = false) {
 }
 
 
-// Format date and time.
-function formatDateTime(value) {
-  if (!value) return "—";
-
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) return "—";
-
-  return date.toLocaleString("en-PH", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
-}
-
-
-// Safely retrieve arrays from API responses.
 function getArray(data) {
   if (Array.isArray(data)) return data;
   if (Array.isArray(data?.data)) return data.data;
@@ -127,7 +105,6 @@ function getArray(data) {
 }
 
 
-// Escape CSV values and protect against spreadsheet formulas.
 function escapeCsv(value) {
   let text = String(value ?? "");
 
@@ -139,7 +116,6 @@ function escapeCsv(value) {
 }
 
 
-// Reusable summary card.
 function SummaryCard({
   title,
   value,
@@ -178,7 +154,6 @@ function SummaryCard({
 }
 
 
-// Reusable section header.
 function SectionHeader({
   title,
   description,
@@ -209,7 +184,6 @@ function SectionHeader({
 }
 
 
-// Loading state.
 function LoadingMessage() {
   return (
     <div className="flex items-center justify-center gap-3 p-10 text-sm text-gray-500">
@@ -220,7 +194,6 @@ function LoadingMessage() {
 }
 
 
-// Empty state.
 function EmptyMessage({ icon: Icon, title, description }) {
   return (
     <div className="p-10 text-center">
@@ -241,7 +214,6 @@ function EmptyMessage({ icon: Icon, title, description }) {
 }
 
 
-// Sales Over Time SVG Chart.
 function SalesTrendChart({ data, metric }) {
   const [hoveredIndex, setHoveredIndex] = useState(null);
 
@@ -299,7 +271,6 @@ function SalesTrendChart({ data, metric }) {
 
   return (
     <div>
-      {/* INTERACTIVE POINT DETAIL BAR */}
       {activePoint && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#244B35]/10 bg-[#FAF9F4] px-4 py-2.5 text-xs">
           <span className="font-bold text-[#244B35]">
@@ -331,7 +302,6 @@ function SalesTrendChart({ data, metric }) {
         </div>
       )}
 
-      {/* RESPONSIVE SVG GRAPH */}
       <div className="w-full overflow-hidden">
         <svg
           viewBox={`0 0 ${width} ${height}`}
@@ -354,7 +324,6 @@ function SalesTrendChart({ data, metric }) {
             </linearGradient>
           </defs>
 
-          {/* HORIZONTAL GRIDLINES & Y-AXIS LABELS */}
           {yTicks.map((ratio) => {
             const tickVal = maxVal * ratio;
             const y = padTop + plotHeight - ratio * plotHeight;
@@ -385,7 +354,6 @@ function SalesTrendChart({ data, metric }) {
             );
           })}
 
-          {/* AREA FILL */}
           {areaPath && (
             <path
               d={areaPath}
@@ -393,7 +361,6 @@ function SalesTrendChart({ data, metric }) {
             />
           )}
 
-          {/* SINGLE-DAY BAR FALLBACK */}
           {points.length === 1 && (
             <rect
               x={points[0].x - 28}
@@ -406,7 +373,6 @@ function SalesTrendChart({ data, metric }) {
             />
           )}
 
-          {/* TREND LINE */}
           {points.length > 1 && (
             <path
               d={linePath}
@@ -418,7 +384,6 @@ function SalesTrendChart({ data, metric }) {
             />
           )}
 
-          {/* DATA POINTS, X-AXIS LABELS & HOVER ZONES */}
           {points.map((pt, idx) => {
             const isHovered = hoveredIndex === idx;
             const showXLabel =
@@ -433,7 +398,6 @@ function SalesTrendChart({ data, metric }) {
 
             return (
               <g key={pt.item.date}>
-                {/* VERTICAL GUIDE ON HOVER */}
                 {isHovered && (
                   <line
                     x1={pt.x}
@@ -446,7 +410,6 @@ function SalesTrendChart({ data, metric }) {
                   />
                 )}
 
-                {/* X-AXIS DATE LABEL */}
                 {showXLabel && (
                   <text
                     x={pt.x}
@@ -458,7 +421,6 @@ function SalesTrendChart({ data, metric }) {
                   </text>
                 )}
 
-                {/* DATA NODE */}
                 <circle
                   cx={pt.x}
                   cy={pt.y}
@@ -468,7 +430,6 @@ function SalesTrendChart({ data, metric }) {
                   strokeWidth={isHovered ? 3 : 2.5}
                 />
 
-                {/* INVISIBLE HOVER TARGET */}
                 <rect
                   x={pt.x - sliceWidth / 2}
                   y={padTop}
@@ -502,14 +463,12 @@ export default function ReportsPage() {
   const [salesTrend, setSalesTrend] = useState([]);
   const [topProducts, setTopProducts] = useState([]);
   const [currentOutOfStock, setCurrentOutOfStock] = useState([]);
-  const [outOfStockLogs, setOutOfStockLogs] = useState([]);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [lastUpdated, setLastUpdated] = useState(null);
 
 
-  // Fetch daily sales trend across [startDate, endDate] with graceful fallback.
   const fetchSalesTrend = useCallback(async (start, end) => {
     const allDates = buildDateRange(start, end);
     if (allDates.length === 0) return [];
@@ -525,7 +484,6 @@ export default function ReportsPage() {
       });
       rawRows = getArray(trendRes.data);
     } catch (err) {
-      // Fallback: query existing /reports/daily-sales per day if /sales-trend is not yet added.
       if (err.response?.status === 404) {
         const cappedDates = allDates.slice(-31);
         const dailyResults = await Promise.all(
@@ -552,7 +510,6 @@ export default function ReportsPage() {
       }
     }
 
-    // Map by YYYY-MM-DD and zero-fill missing days so the chart timeline is continuous.
     const byDate = new Map();
     rawRows.forEach((row) => {
       const key = String(row.date || row.sale_date || "").slice(0, 10);
@@ -578,7 +535,6 @@ export default function ReportsPage() {
   }, []);
 
 
-  // Load reports from the backend endpoints.
   const loadReports = useCallback(async () => {
     if (!dailyDate || !startDate || !endDate) {
       setError("Please select all report dates.");
@@ -599,7 +555,6 @@ export default function ReportsPage() {
         trendData,
         topResponse,
         currentStockResponse,
-        stockResponse,
       ] = await Promise.all([
         api.get("/reports/daily-sales", {
           params: {
@@ -616,22 +571,13 @@ export default function ReportsPage() {
           },
         }),
 
-        // Current stock status, same endpoint as Inventory Management.
         api.get("/inventory/out-of-stock"),
-
-        // Historical out-of-stock events.
-        api.get("/reports/out-of-stock-logs", {
-          params: {
-            date: dailyDate,
-          },
-        }),
       ]);
 
       setDailySales(dailyResponse.data || {});
       setSalesTrend(trendData);
       setTopProducts(getArray(topResponse.data));
       setCurrentOutOfStock(getArray(currentStockResponse.data));
-      setOutOfStockLogs(getArray(stockResponse.data));
       setLastUpdated(new Date());
     } catch (err) {
       console.error("Sales report loading error:", err);
@@ -651,7 +597,6 @@ export default function ReportsPage() {
   }, [loadReports]);
 
 
-  // Compute period sales KPIs for the Sales Performance Graph.
   const salesStats = useMemo(() => {
     const totalRevenue = salesTrend.reduce(
       (sum, row) => sum + Number(row.total_revenue || 0),
@@ -685,14 +630,12 @@ export default function ReportsPage() {
   }, [salesTrend]);
 
 
-  // Determine the best-selling product.
   const bestProduct =
     topProducts.length > 0
       ? topProducts[0]
       : null;
 
 
-  // Apply quick date presets for the sales range.
   function applyDatePreset(daysBack) {
     const end = getLocalDate();
     const start = getLocalDate(-daysBack);
@@ -701,7 +644,6 @@ export default function ReportsPage() {
   }
 
 
-  // Download report as CSV.
   function downloadSalesReport() {
     const rows = [
       ["SARISMART SALES REPORT"],
@@ -764,27 +706,6 @@ export default function ReportsPage() {
         item.unit_label,
         item.stock_quantity,
       ]),
-      [],
-
-      [`OUT-OF-STOCK HISTORY - ${dailyDate}`],
-      [
-        "Product",
-        "Variant",
-        "Stock Before",
-        "Quantity Sold",
-        "Stock After",
-        "Order Number",
-        "Recorded At",
-      ],
-      ...outOfStockLogs.map((log) => [
-        log.product_name,
-        log.variant_name,
-        log.stock_before,
-        Math.abs(Number(log.quantity_change || 0)),
-        log.stock_after,
-        log.order_number || "",
-        formatDateTime(log.created_at),
-      ]),
     ];
 
     const csv =
@@ -815,7 +736,6 @@ export default function ReportsPage() {
   }
 
 
-  // Print report or save it as PDF.
   function printSalesReport() {
     window.print();
   }
@@ -823,7 +743,6 @@ export default function ReportsPage() {
 
   return (
     <div className="min-h-screen bg-[#FAF9F4] md:flex">
-      {/* PRINT STYLES */}
       <style>{`
         @media print {
           @page {
@@ -870,14 +789,12 @@ export default function ReportsPage() {
         }
       `}</style>
 
-      {/* SIDEBAR */}
       <div className="no-print">
         <DashboardSidebar />
       </div>
 
       <main className="report-main min-w-0 flex-1 p-5 md:p-8">
         <div className="mx-auto max-w-7xl">
-          {/* PAGE HEADER */}
           <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div>
               <p className="mb-1 text-sm font-semibold text-[#D48A43]">
@@ -893,7 +810,6 @@ export default function ReportsPage() {
               </p>
             </div>
 
-            {/* REPORT ACTIONS */}
             <div className="no-print flex flex-wrap gap-2">
               <button
                 onClick={downloadSalesReport}
@@ -927,7 +843,6 @@ export default function ReportsPage() {
             </div>
           </div>
 
-          {/* ERROR MESSAGE */}
           {error && (
             <div className="no-print mb-5 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
               <AlertCircle
@@ -938,7 +853,6 @@ export default function ReportsPage() {
             </div>
           )}
 
-          {/* DAILY DATE FILTER */}
           <section className="report-card mb-6 rounded-2xl border border-[#244B35]/10 bg-white p-5 shadow-sm">
             <div className="mb-4 flex items-center gap-2">
               <CalendarDays
@@ -948,11 +862,11 @@ export default function ReportsPage() {
 
               <div>
                 <h2 className="font-bold text-[#244B35]">
-                  Daily Sales and Inventory Activity
+                  Daily Sales Activity
                 </h2>
 
                 <p className="mt-0.5 text-xs text-gray-500">
-                  Select a date for daily sales and out-of-stock activity.
+                  Select a date to view daily sales and order totals.
                 </p>
               </div>
             </div>
@@ -988,7 +902,6 @@ export default function ReportsPage() {
             </p>
           </section>
 
-          {/* DAILY SALES SUMMARY */}
           <section className="report-section mb-8">
             <div className="mb-4">
               <h2 className="text-lg font-bold text-[#244B35]">
@@ -1052,16 +965,41 @@ export default function ReportsPage() {
             )}
           </section>
 
-          
+          <section className="report-card mb-8 rounded-2xl border border-[#244B35]/10 bg-[#E8EFE8]/60 p-5">
+            <h3 className="font-bold text-[#244B35]">
+              Understanding Your Sales Report
+            </h3>
 
-          {/* SALES PERFORMANCE GRAPH (DATE RANGE) */}
+            <div className="mt-3 grid gap-4 text-xs leading-6 text-gray-600 sm:grid-cols-3">
+              <div>
+                <p className="font-bold text-[#244B35]">
+                  Total Orders
+                </p>
+                Counts orders created on the selected report date.
+              </div>
+
+              <div>
+                <p className="font-bold text-[#244B35]">
+                  Paid Orders and Revenue
+                </p>
+                Counts payments received on the selected date. Unpaid orders are not included in revenue.
+              </div>
+
+              <div>
+                <p className="font-bold text-[#244B35]">
+                  Items Sold
+                </p>
+                Counts the total units from paid, non-cancelled orders.
+              </div>
+            </div>
+          </section>
+
           <section className="report-card mb-8 overflow-hidden rounded-2xl border border-[#244B35]/10 bg-white shadow-sm">
             <SectionHeader
               icon={BarChart3}
               title="Sales Performance Graph"
               description="Daily sales revenue and paid order trends across the selected date range."
             >
-              {/* METRIC TOGGLE */}
               <div className="no-print inline-flex rounded-xl border border-gray-200 bg-[#FAF9F4] p-1 text-xs font-semibold">
                 <button
                   type="button"
@@ -1089,7 +1027,6 @@ export default function ReportsPage() {
               </div>
             </SectionHeader>
 
-            {/* DATE RANGE FILTER + PRESETS */}
             <div className="no-print border-b border-gray-100 bg-[#FAF9F4] p-5">
               <div className="mb-3 flex flex-wrap items-center gap-2">
                 <span className="text-xs font-semibold text-gray-500">
@@ -1157,7 +1094,6 @@ export default function ReportsPage() {
               </div>
             </div>
 
-            {/* PERIOD SALES KPI STRIP */}
             <div className="grid gap-4 border-b border-gray-100 bg-white p-5 sm:grid-cols-3">
               <div className="rounded-xl border border-[#244B35]/10 bg-[#FAF9F4] p-3.5">
                 <p className="text-xs font-medium text-gray-500">
@@ -1200,7 +1136,6 @@ export default function ReportsPage() {
               </div>
             </div>
 
-            {/* GRAPH BODY */}
             <div className="p-5">
               <p className="mb-4 text-xs text-gray-500">
                 Showing daily{" "}
@@ -1228,7 +1163,6 @@ export default function ReportsPage() {
             </div>
           </section>
 
-          {/* TOP-SELLING PRODUCTS TABLE */}
           <section className="report-card mb-8 overflow-hidden rounded-2xl border border-[#244B35]/10 bg-white shadow-sm">
             <SectionHeader
               icon={TrendingUp}
@@ -1236,7 +1170,6 @@ export default function ReportsPage() {
               description={`Best-performing product variants from ${formatDate(startDate)} to ${formatDate(endDate)}.`}
             />
 
-            {/* BEST SELLER HIGHLIGHT */}
             {bestProduct && (
               <div className="border-b border-gray-100 bg-[#FFF9F1] p-5">
                 <div className="flex items-center gap-3">
@@ -1265,7 +1198,6 @@ export default function ReportsPage() {
               </div>
             )}
 
-            {/* TOP SELLING TABLE */}
             {loading && topProducts.length === 0 ? (
               <LoadingMessage />
             ) : topProducts.length === 0 ? (
@@ -1330,7 +1262,6 @@ export default function ReportsPage() {
             </div>
           </section>
 
-          {/* CURRENT OUT OF STOCK */}
           <section className="report-card mb-8 overflow-hidden rounded-2xl border border-[#244B35]/10 bg-white shadow-sm">
             <SectionHeader
               icon={PackageX}
@@ -1398,111 +1329,6 @@ export default function ReportsPage() {
             )}
           </section>
 
-          {/* HISTORICAL OUT OF STOCK LOGS */}
-          <section className="report-card mb-8 overflow-hidden rounded-2xl border border-[#244B35]/10 bg-white shadow-sm">
-            <SectionHeader
-              icon={ClipboardList}
-              title="Out-of-Stock History"
-              description="Past sales movements that reduced stock to zero. Restocking does not erase historical records."
-            />
-
-            <div className="no-print border-b border-gray-100 bg-[#FAF9F4] p-5">
-              <div className="max-w-xs">
-                <label className="mb-1.5 block text-xs font-semibold text-gray-600">
-                  Historical Event Date
-                </label>
-
-                <input
-                  type="date"
-                  value={dailyDate}
-                  max={today}
-                  onChange={(event) =>
-                    setDailyDate(event.target.value)
-                  }
-                  className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#244B35]"
-                />
-              </div>
-            </div>
-
-            {loading && outOfStockLogs.length === 0 ? (
-              <LoadingMessage />
-            ) : outOfStockLogs.length === 0 ? (
-              <EmptyMessage
-                icon={ClipboardList}
-                title="No out-of-stock events for this date"
-                description={`No sale movement reduced stock to zero on ${formatDate(dailyDate)}.`}
-              />
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[750px] text-left text-sm">
-                  <thead className="bg-[#FAF9F4] text-xs uppercase tracking-wide text-gray-500">
-                    <tr>
-                      <th className="px-5 py-4">Product</th>
-                      <th className="px-5 py-4">Variant</th>
-                      <th className="px-5 py-4">Stock Before</th>
-                      <th className="px-5 py-4">Sold</th>
-                      <th className="px-5 py-4">Remaining</th>
-                      <th className="px-5 py-4">Order</th>
-                      <th className="px-5 py-4">Recorded At</th>
-                    </tr>
-                  </thead>
-
-                  <tbody className="divide-y divide-gray-100">
-                    {outOfStockLogs.map((log) => (
-                      <tr
-                        key={log.movement_id}
-                        className="hover:bg-[#FAF9F4]/70"
-                      >
-                        <td className="px-5 py-4 font-semibold text-[#244B35]">
-                          {log.product_name}
-                        </td>
-
-                        <td className="px-5 py-4 text-gray-500">
-                          {log.variant_name}
-
-                          <p className="mt-0.5 text-xs text-gray-400">
-                            {log.unit_label}
-                          </p>
-                        </td>
-
-                        <td className="px-5 py-4 text-gray-600">
-                          {log.stock_before}
-                        </td>
-
-                        <td className="px-5 py-4 font-semibold text-red-600">
-                          {Math.abs(
-                            Number(log.quantity_change || 0)
-                          )}
-                        </td>
-
-                        <td className="px-5 py-4">
-                          <span className="rounded-full bg-red-100 px-2.5 py-1 text-xs font-bold text-red-700">
-                            {log.stock_after}
-                          </span>
-                        </td>
-
-                        <td className="px-5 py-4 text-gray-600">
-                          {log.order_number || "—"}
-                        </td>
-
-                        <td className="px-5 py-4 text-xs text-gray-500">
-                          {formatDateTime(log.created_at)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-
-            {!loading && outOfStockLogs.length > 0 && (
-              <div className="border-t border-gray-100 px-5 py-3 text-xs text-gray-500">
-                {outOfStockLogs.length} historical event(s) recorded.
-              </div>
-            )}
-          </section>
-
-          {/* LAST UPDATED */}
           {lastUpdated && (
             <p className="mt-5 text-right text-xs text-gray-400">
               Last updated: {lastUpdated.toLocaleString("en-PH")}
@@ -1515,7 +1341,6 @@ export default function ReportsPage() {
 }
 
 
-// Helper for displaying product quantity.
 function quantityLabel(value) {
   return Number(value || 0).toLocaleString("en-PH");
 }
