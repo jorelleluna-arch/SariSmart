@@ -1,5 +1,4 @@
-
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import {
   BarChart3,
@@ -15,7 +14,6 @@ import {
   Boxes,
   Download,
   Printer,
-  FileSpreadsheet,
   Award,
 } from "lucide-react";
 
@@ -23,14 +21,39 @@ import api from "../services/api";
 import DashboardSidebar from "../components/DashboardSidebar";
 
 
-// Get today's date using the computer's local timezone.
-function getLocalDate() {
+// Get a local YYYY-MM-DD date string with an optional day offset.
+function getLocalDate(offsetDays = 0) {
   const now = new Date();
+  now.setDate(now.getDate() + offsetDays);
+
   const year = now.getFullYear();
   const month = String(now.getMonth() + 1).padStart(2, "0");
   const day = String(now.getDate()).padStart(2, "0");
 
   return `${year}-${month}-${day}`;
+}
+
+
+// Generate every YYYY-MM-DD date between startStr and endStr (inclusive).
+function buildDateRange(startStr, endStr) {
+  if (!startStr || !endStr) return [];
+
+  const [sy, sm, sd] = startStr.split("-").map(Number);
+  const [ey, em, ed] = endStr.split("-").map(Number);
+
+  const current = new Date(sy, sm - 1, sd);
+  const end = new Date(ey, em - 1, ed);
+  const dates = [];
+
+  while (current <= end && dates.length < 366) {
+    const y = current.getFullYear();
+    const m = String(current.getMonth() + 1).padStart(2, "0");
+    const d = String(current.getDate()).padStart(2, "0");
+    dates.push(`${y}-${m}-${d}`);
+    current.setDate(current.getDate() + 1);
+  }
+
+  return dates;
 }
 
 
@@ -43,8 +66,17 @@ function money(value) {
 }
 
 
+// Compact currency for chart Y-axis labels.
+function compactMoney(value) {
+  const num = Number(value || 0);
+  if (num >= 1_000_000) return `₱${(num / 1_000_000).toFixed(1)}M`;
+  if (num >= 1_000) return `₱${(num / 1_000).toFixed(1)}k`;
+  return `₱${num.toFixed(0)}`;
+}
+
+
 // Format date.
-function formatDate(value) {
+function formatDate(value, short = false) {
   if (!value) return "—";
 
   // Parse YYYY-MM-DD as a local date to avoid timezone shifts.
@@ -63,11 +95,12 @@ function formatDate(value) {
 
   if (Number.isNaN(date.getTime())) return "—";
 
-  return date.toLocaleDateString("en-PH", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
+  return date.toLocaleDateString(
+    "en-PH",
+    short
+      ? { month: "short", day: "numeric" }
+      : { year: "numeric", month: "short", day: "numeric" }
+  );
 }
 
 
@@ -123,9 +156,7 @@ function SummaryCard({
 
   return (
     <div className="report-card rounded-2xl border border-[#244B35]/10 bg-white p-5 shadow-sm">
-
       <div className="flex items-center justify-between gap-2">
-
         <p className="text-sm font-medium text-gray-500">
           {title}
         </p>
@@ -133,7 +164,6 @@ function SummaryCard({
         <div className={`rounded-xl p-2.5 ${iconStyle}`}>
           <Icon size={19} />
         </div>
-
       </div>
 
       <p className="mt-3 break-words text-2xl font-extrabold text-[#244B35]">
@@ -143,7 +173,6 @@ function SummaryCard({
       <p className="mt-1 text-xs leading-5 text-gray-400">
         {description}
       </p>
-
     </div>
   );
 }
@@ -158,9 +187,7 @@ function SectionHeader({
 }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 p-5">
-
       <div className="flex items-center gap-3">
-
         <div className="rounded-xl bg-[#244B35]/10 p-2.5 text-[#244B35]">
           <Icon size={21} />
         </div>
@@ -174,11 +201,9 @@ function SectionHeader({
             {description}
           </p>
         </div>
-
       </div>
 
       {children}
-
     </div>
   );
 }
@@ -199,7 +224,6 @@ function LoadingMessage() {
 function EmptyMessage({ icon: Icon, title, description }) {
   return (
     <div className="p-10 text-center">
-
       <Icon
         size={38}
         className="mx-auto mb-3 text-gray-300"
@@ -212,7 +236,254 @@ function EmptyMessage({ icon: Icon, title, description }) {
       <p className="mx-auto mt-1 max-w-md text-sm text-gray-400">
         {description}
       </p>
+    </div>
+  );
+}
 
+
+// Sales Over Time SVG Chart.
+function SalesTrendChart({ data, metric }) {
+  const [hoveredIndex, setHoveredIndex] = useState(null);
+
+  const width = 820;
+  const height = 250;
+  const padLeft = 64;
+  const padRight = 24;
+  const padTop = 20;
+  const padBottom = 38;
+
+  const plotWidth = width - padLeft - padRight;
+  const plotHeight = height - padTop - padBottom;
+
+  const values = data.map((item) =>
+    metric === "orders"
+      ? Number(item.paid_orders || 0)
+      : Number(item.total_revenue || 0)
+  );
+
+  const rawMax = Math.max(...values, 0);
+  const maxVal = rawMax > 0 ? rawMax * 1.15 : 100;
+
+  const points = data.map((item, idx) => {
+    const val =
+      metric === "orders"
+        ? Number(item.paid_orders || 0)
+        : Number(item.total_revenue || 0);
+
+    const x =
+      data.length === 1
+        ? padLeft + plotWidth / 2
+        : padLeft + (idx / (data.length - 1)) * plotWidth;
+
+    const y = padTop + plotHeight - (val / maxVal) * plotHeight;
+
+    return { x, y, val, item };
+  });
+
+  const linePath = points
+    .map((pt, idx) => `${idx === 0 ? "M" : "L"} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`)
+    .join(" ");
+
+  const areaPath =
+    points.length > 1
+      ? `${linePath} L ${points[points.length - 1].x.toFixed(1)} ${(padTop + plotHeight).toFixed(1)} L ${points[0].x.toFixed(1)} ${(padTop + plotHeight).toFixed(1)} Z`
+      : "";
+
+  const yTicks = [0, 0.25, 0.5, 0.75, 1];
+  const labelStep = Math.max(1, Math.ceil(data.length / 7));
+
+  const activePoint =
+    hoveredIndex !== null && points[hoveredIndex]
+      ? points[hoveredIndex]
+      : points[points.length - 1];
+
+  return (
+    <div>
+      {/* INTERACTIVE POINT DETAIL BAR */}
+      {activePoint && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#244B35]/10 bg-[#FAF9F4] px-4 py-2.5 text-xs">
+          <span className="font-bold text-[#244B35]">
+            {formatDate(activePoint.item.date)}
+          </span>
+
+          <div className="flex flex-wrap items-center gap-4 text-gray-600">
+            <span>
+              Revenue:{" "}
+              <strong className="text-[#244B35]">
+                {money(activePoint.item.total_revenue)}
+              </strong>
+            </span>
+
+            <span>
+              Paid Orders:{" "}
+              <strong className="text-[#244B35]">
+                {Number(activePoint.item.paid_orders || 0).toLocaleString("en-PH")}
+              </strong>
+            </span>
+
+            <span>
+              Items Sold:{" "}
+              <strong className="text-[#B76D32]">
+                {Number(activePoint.item.items_sold || 0).toLocaleString("en-PH")}
+              </strong>
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* RESPONSIVE SVG GRAPH */}
+      <div className="w-full overflow-hidden">
+        <svg
+          viewBox={`0 0 ${width} ${height}`}
+          className="h-64 w-full select-none"
+          role="img"
+          aria-label="Sales performance over time"
+        >
+          <defs>
+            <linearGradient id="salesAreaGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop
+                offset="0%"
+                stopColor={metric === "orders" ? "#D48A43" : "#244B35"}
+                stopOpacity="0.24"
+              />
+              <stop
+                offset="100%"
+                stopColor={metric === "orders" ? "#D48A43" : "#244B35"}
+                stopOpacity="0.01"
+              />
+            </linearGradient>
+          </defs>
+
+          {/* HORIZONTAL GRIDLINES & Y-AXIS LABELS */}
+          {yTicks.map((ratio) => {
+            const tickVal = maxVal * ratio;
+            const y = padTop + plotHeight - ratio * plotHeight;
+
+            return (
+              <g key={ratio}>
+                <line
+                  x1={padLeft}
+                  y1={y}
+                  x2={width - padRight}
+                  y2={y}
+                  stroke="#E5E7EB"
+                  strokeDasharray={ratio === 0 ? undefined : "4 4"}
+                  strokeWidth="1"
+                />
+
+                <text
+                  x={padLeft - 10}
+                  y={y + 4}
+                  textAnchor="end"
+                  className="fill-gray-400 text-[11px]"
+                >
+                  {metric === "orders"
+                    ? Math.round(tickVal).toLocaleString("en-PH")
+                    : compactMoney(tickVal)}
+                </text>
+              </g>
+            );
+          })}
+
+          {/* AREA FILL */}
+          {areaPath && (
+            <path
+              d={areaPath}
+              fill="url(#salesAreaGrad)"
+            />
+          )}
+
+          {/* SINGLE-DAY BAR FALLBACK */}
+          {points.length === 1 && (
+            <rect
+              x={points[0].x - 28}
+              y={points[0].y}
+              width="56"
+              height={Math.max(padTop + plotHeight - points[0].y, 4)}
+              rx="8"
+              fill={metric === "orders" ? "#D48A43" : "#244B35"}
+              opacity="0.85"
+            />
+          )}
+
+          {/* TREND LINE */}
+          {points.length > 1 && (
+            <path
+              d={linePath}
+              fill="none"
+              stroke={metric === "orders" ? "#D48A43" : "#244B35"}
+              strokeWidth="3"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          )}
+
+          {/* DATA POINTS, X-AXIS LABELS & HOVER ZONES */}
+          {points.map((pt, idx) => {
+            const isHovered = hoveredIndex === idx;
+            const showXLabel =
+              idx === 0 ||
+              idx === points.length - 1 ||
+              idx % labelStep === 0;
+
+            const sliceWidth =
+              points.length === 1
+                ? plotWidth
+                : plotWidth / (points.length - 1);
+
+            return (
+              <g key={pt.item.date}>
+                {/* VERTICAL GUIDE ON HOVER */}
+                {isHovered && (
+                  <line
+                    x1={pt.x}
+                    y1={padTop}
+                    x2={pt.x}
+                    y2={padTop + plotHeight}
+                    stroke="#9CA3AF"
+                    strokeDasharray="3 3"
+                    strokeWidth="1"
+                  />
+                )}
+
+                {/* X-AXIS DATE LABEL */}
+                {showXLabel && (
+                  <text
+                    x={pt.x}
+                    y={height - 10}
+                    textAnchor="middle"
+                    className="fill-gray-500 text-[11px]"
+                  >
+                    {formatDate(pt.item.date, true)}
+                  </text>
+                )}
+
+                {/* DATA NODE */}
+                <circle
+                  cx={pt.x}
+                  cy={pt.y}
+                  r={isHovered ? 6 : data.length <= 15 ? 4 : 2.5}
+                  fill="#FFFFFF"
+                  stroke={metric === "orders" ? "#D48A43" : "#244B35"}
+                  strokeWidth={isHovered ? 3 : 2.5}
+                />
+
+                {/* INVISIBLE HOVER TARGET */}
+                <rect
+                  x={pt.x - sliceWidth / 2}
+                  y={padTop}
+                  width={sliceWidth}
+                  height={plotHeight + padBottom}
+                  fill="transparent"
+                  className="cursor-pointer"
+                  onMouseEnter={() => setHoveredIndex(idx)}
+                  onMouseLeave={() => setHoveredIndex(null)}
+                />
+              </g>
+            );
+          })}
+        </svg>
+      </div>
     </div>
   );
 }
@@ -220,12 +491,15 @@ function EmptyMessage({ icon: Icon, title, description }) {
 
 export default function ReportsPage() {
   const today = getLocalDate();
+  const sevenDaysAgo = getLocalDate(-6);
 
   const [dailyDate, setDailyDate] = useState(today);
-  const [startDate, setStartDate] = useState(today);
+  const [startDate, setStartDate] = useState(sevenDaysAgo);
   const [endDate, setEndDate] = useState(today);
+  const [chartMetric, setChartMetric] = useState("revenue");
 
   const [dailySales, setDailySales] = useState(null);
+  const [salesTrend, setSalesTrend] = useState([]);
   const [topProducts, setTopProducts] = useState([]);
   const [currentOutOfStock, setCurrentOutOfStock] = useState([]);
   const [outOfStockLogs, setOutOfStockLogs] = useState([]);
@@ -235,7 +509,76 @@ export default function ReportsPage() {
   const [lastUpdated, setLastUpdated] = useState(null);
 
 
-  // Load reports from the existing backend endpoints.
+  // Fetch daily sales trend across [startDate, endDate] with graceful fallback.
+  const fetchSalesTrend = useCallback(async (start, end) => {
+    const allDates = buildDateRange(start, end);
+    if (allDates.length === 0) return [];
+
+    let rawRows = [];
+
+    try {
+      const trendRes = await api.get("/reports/sales-trend", {
+        params: {
+          start_date: start,
+          end_date: end,
+        },
+      });
+      rawRows = getArray(trendRes.data);
+    } catch (err) {
+      // Fallback: query existing /reports/daily-sales per day if /sales-trend is not yet added.
+      if (err.response?.status === 404) {
+        const cappedDates = allDates.slice(-31);
+        const dailyResults = await Promise.all(
+          cappedDates.map((d) =>
+            api
+              .get("/reports/daily-sales", { params: { date: d } })
+              .then((res) => ({
+                date: d,
+                total_revenue: Number(res.data?.total_revenue || 0),
+                paid_orders: Number(res.data?.paid_orders || 0),
+                items_sold: Number(res.data?.items_sold || 0),
+              }))
+              .catch(() => ({
+                date: d,
+                total_revenue: 0,
+                paid_orders: 0,
+                items_sold: 0,
+              }))
+          )
+        );
+        rawRows = dailyResults;
+      } else {
+        throw err;
+      }
+    }
+
+    // Map by YYYY-MM-DD and zero-fill missing days so the chart timeline is continuous.
+    const byDate = new Map();
+    rawRows.forEach((row) => {
+      const key = String(row.date || row.sale_date || "").slice(0, 10);
+      if (key) {
+        byDate.set(key, {
+          date: key,
+          total_revenue: Number(row.total_revenue || 0),
+          paid_orders: Number(row.paid_orders || 0),
+          items_sold: Number(row.items_sold || 0),
+        });
+      }
+    });
+
+    return allDates.map(
+      (d) =>
+        byDate.get(d) || {
+          date: d,
+          total_revenue: 0,
+          paid_orders: 0,
+          items_sold: 0,
+        }
+    );
+  }, []);
+
+
+  // Load reports from the backend endpoints.
   const loadReports = useCallback(async () => {
     if (!dailyDate || !startDate || !endDate) {
       setError("Please select all report dates.");
@@ -253,16 +596,18 @@ export default function ReportsPage() {
 
       const [
         dailyResponse,
+        trendData,
         topResponse,
         currentStockResponse,
         stockResponse,
       ] = await Promise.all([
-
         api.get("/reports/daily-sales", {
           params: {
             date: dailyDate,
           },
         }),
+
+        fetchSalesTrend(startDate, endDate),
 
         api.get("/reports/top-selling", {
           params: {
@@ -280,25 +625,14 @@ export default function ReportsPage() {
             date: dailyDate,
           },
         }),
-
       ]);
 
       setDailySales(dailyResponse.data || {});
-
-      setTopProducts(
-        getArray(topResponse.data)
-      );
-
-      setCurrentOutOfStock(
-        getArray(currentStockResponse.data)
-      );
-
-      setOutOfStockLogs(
-        getArray(stockResponse.data)
-      );
-
+      setSalesTrend(trendData);
+      setTopProducts(getArray(topResponse.data));
+      setCurrentOutOfStock(getArray(currentStockResponse.data));
+      setOutOfStockLogs(getArray(stockResponse.data));
       setLastUpdated(new Date());
-
     } catch (err) {
       console.error("Sales report loading error:", err);
 
@@ -306,12 +640,10 @@ export default function ReportsPage() {
         err.response?.data?.message ||
           "Unable to retrieve sales reports. Please try again."
       );
-
     } finally {
       setLoading(false);
     }
-
-  }, [dailyDate, startDate, endDate]);
+  }, [dailyDate, startDate, endDate, fetchSalesTrend]);
 
 
   useEffect(() => {
@@ -319,13 +651,38 @@ export default function ReportsPage() {
   }, [loadReports]);
 
 
-  // Determine the highest quantity for graph scaling.
-  const maximumQuantity = Math.max(
-    ...topProducts.map((product) =>
-      Number(product.quantity_sold || 0)
-    ),
-    1
-  );
+  // Compute period sales KPIs for the Sales Performance Graph.
+  const salesStats = useMemo(() => {
+    const totalRevenue = salesTrend.reduce(
+      (sum, row) => sum + Number(row.total_revenue || 0),
+      0
+    );
+
+    const totalPaidOrders = salesTrend.reduce(
+      (sum, row) => sum + Number(row.paid_orders || 0),
+      0
+    );
+
+    const avgDailyRevenue =
+      salesTrend.length > 0 ? totalRevenue / salesTrend.length : 0;
+
+    let peakDay = null;
+    salesTrend.forEach((row) => {
+      if (
+        !peakDay ||
+        Number(row.total_revenue || 0) > Number(peakDay.total_revenue || 0)
+      ) {
+        peakDay = row;
+      }
+    });
+
+    return {
+      totalRevenue,
+      totalPaidOrders,
+      avgDailyRevenue,
+      peakDay,
+    };
+  }, [salesTrend]);
 
 
   // Determine the best-selling product.
@@ -335,41 +692,47 @@ export default function ReportsPage() {
       : null;
 
 
+  // Apply quick date presets for the sales range.
+  function applyDatePreset(daysBack) {
+    const end = getLocalDate();
+    const start = getLocalDate(-daysBack);
+    setStartDate(start);
+    setEndDate(end);
+  }
+
+
   // Download report as CSV.
   function downloadSalesReport() {
     const rows = [
-
       ["SARISMART SALES REPORT"],
-
       ["Generated At", new Date().toLocaleString("en-PH")],
-
       ["Daily Report Date", dailyDate],
-
-      ["Top-Selling Date Range", `${startDate} to ${endDate}`],
-
+      ["Sales Range", `${startDate} to ${endDate}`],
       [],
 
       ["DAILY SALES SUMMARY"],
-
       ["Metric", "Value"],
-
       ["Total Orders", dailySales?.total_orders ?? 0],
-
       ["Pending Orders", dailySales?.pending_orders ?? 0],
-
       ["Paid Orders", dailySales?.paid_orders ?? 0],
-
       [
         "Total Revenue",
         Number(dailySales?.total_revenue || 0).toFixed(2),
       ],
-
       ["Items Sold", dailySales?.items_sold ?? 0],
+      [],
 
+      [`SALES PERFORMANCE (${startDate} to ${endDate})`],
+      ["Date", "Paid Orders", "Items Sold", "Revenue"],
+      ...salesTrend.map((day) => [
+        day.date,
+        day.paid_orders,
+        day.items_sold,
+        Number(day.total_revenue || 0).toFixed(2),
+      ]),
       [],
 
       ["TOP-SELLING PRODUCTS - TOP 10"],
-
       [
         "Rank",
         "Product",
@@ -378,7 +741,6 @@ export default function ReportsPage() {
         "Quantity Sold",
         "Revenue",
       ],
-
       ...topProducts.map((product, index) => [
         index + 1,
         product.product_name,
@@ -387,29 +749,24 @@ export default function ReportsPage() {
         product.quantity_sold,
         Number(product.total_revenue || 0).toFixed(2),
       ]),
-
       [],
 
       ["CURRENTLY OUT-OF-STOCK PRODUCTS"],
-
       [
         "Product",
         "Variant",
         "Unit",
         "Current Stock",
       ],
-
       ...currentOutOfStock.map((item) => [
         item.product_name,
         item.variant_name,
         item.unit_label,
         item.stock_quantity,
       ]),
-
       [],
 
       [`OUT-OF-STOCK HISTORY - ${dailyDate}`],
-
       [
         "Product",
         "Variant",
@@ -419,7 +776,6 @@ export default function ReportsPage() {
         "Order Number",
         "Recorded At",
       ],
-
       ...outOfStockLogs.map((log) => [
         log.product_name,
         log.variant_name,
@@ -429,9 +785,7 @@ export default function ReportsPage() {
         log.order_number || "",
         formatDateTime(log.created_at),
       ]),
-
     ];
-
 
     const csv =
       "\uFEFF" +
@@ -441,27 +795,18 @@ export default function ReportsPage() {
         )
         .join("\r\n");
 
-
-    const blob = new Blob(
-      [csv],
-      {
-        type: "text/csv;charset=utf-8;",
-      }
-    );
+    const blob = new Blob([csv], {
+      type: "text/csv;charset=utf-8;",
+    });
 
     const url = URL.createObjectURL(blob);
-
     const link = document.createElement("a");
 
     link.href = url;
-
-    link.download =
-      `SariSmart_Sales_Report_${dailyDate}.csv`;
+    link.download = `SariSmart_Sales_Report_${dailyDate}.csv`;
 
     document.body.appendChild(link);
-
     link.click();
-
     link.remove();
 
     setTimeout(() => {
@@ -478,8 +823,6 @@ export default function ReportsPage() {
 
   return (
     <div className="min-h-screen bg-[#FAF9F4] md:flex">
-
-
       {/* PRINT STYLES */}
       <style>{`
         @media print {
@@ -527,23 +870,16 @@ export default function ReportsPage() {
         }
       `}</style>
 
-
       {/* SIDEBAR */}
       <div className="no-print">
         <DashboardSidebar />
       </div>
 
-
       <main className="report-main min-w-0 flex-1 p-5 md:p-8">
-
         <div className="mx-auto max-w-7xl">
-
-
           {/* PAGE HEADER */}
           <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-
             <div>
-
               <p className="mb-1 text-sm font-semibold text-[#D48A43]">
                 Business Insights
               </p>
@@ -555,13 +891,10 @@ export default function ReportsPage() {
               <p className="mt-1 text-sm text-gray-500">
                 Monitor sales performance, popular products, and inventory activity.
               </p>
-
             </div>
-
 
             {/* REPORT ACTIONS */}
             <div className="no-print flex flex-wrap gap-2">
-
               <button
                 onClick={downloadSalesReport}
                 disabled={loading || !dailySales}
@@ -571,7 +904,6 @@ export default function ReportsPage() {
                 Download CSV
               </button>
 
-
               <button
                 onClick={printSalesReport}
                 disabled={loading || !dailySales}
@@ -580,7 +912,6 @@ export default function ReportsPage() {
                 <Printer size={16} />
                 Save as PDF
               </button>
-
 
               <button
                 onClick={loadReports}
@@ -593,39 +924,29 @@ export default function ReportsPage() {
                 />
                 Refresh
               </button>
-
             </div>
-
           </div>
-
 
           {/* ERROR MESSAGE */}
           {error && (
             <div className="no-print mb-5 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-
               <AlertCircle
                 size={18}
                 className="mt-0.5 shrink-0"
               />
-
               <p>{error}</p>
-
             </div>
           )}
 
-
           {/* DAILY DATE FILTER */}
           <section className="report-card mb-6 rounded-2xl border border-[#244B35]/10 bg-white p-5 shadow-sm">
-
             <div className="mb-4 flex items-center gap-2">
-
               <CalendarDays
                 size={20}
                 className="text-[#D48A43]"
               />
 
               <div>
-
                 <h2 className="font-bold text-[#244B35]">
                   Daily Sales and Inventory Activity
                 </h2>
@@ -633,16 +954,11 @@ export default function ReportsPage() {
                 <p className="mt-0.5 text-xs text-gray-500">
                   Select a date for daily sales and out-of-stock activity.
                 </p>
-
               </div>
-
             </div>
 
-
             <div className="no-print flex flex-col gap-3 sm:flex-row sm:items-end">
-
               <div className="flex-1">
-
                 <label className="mb-1.5 block text-sm font-semibold text-gray-600">
                   Report Date
                 </label>
@@ -656,9 +972,7 @@ export default function ReportsPage() {
                   }
                   className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-[#244B35]"
                 />
-
               </div>
-
 
               <button
                 onClick={loadReports}
@@ -667,22 +981,16 @@ export default function ReportsPage() {
               >
                 Generate Daily Report
               </button>
-
             </div>
-
 
             <p className="hidden text-sm font-semibold text-[#244B35] print:block">
               Report Date: {formatDate(dailyDate)}
             </p>
-
           </section>
-
 
           {/* DAILY SALES SUMMARY */}
           <section className="report-section mb-8">
-
             <div className="mb-4">
-
               <h2 className="text-lg font-bold text-[#244B35]">
                 Daily Sales Summary
               </h2>
@@ -690,18 +998,12 @@ export default function ReportsPage() {
               <p className="text-xs text-gray-500">
                 Sales and payment activity for {formatDate(dailyDate)}.
               </p>
-
             </div>
 
-
             {loading && !dailySales ? (
-
               <LoadingMessage />
-
             ) : (
-
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-
                 <SummaryCard
                   title="Total Orders"
                   value={Number(
@@ -710,7 +1012,6 @@ export default function ReportsPage() {
                   icon={ShoppingBag}
                   description="Orders created on selected date"
                 />
-
 
                 <SummaryCard
                   title="Pending Orders"
@@ -722,7 +1023,6 @@ export default function ReportsPage() {
                   accent="orange"
                 />
 
-
                 <SummaryCard
                   title="Paid Orders"
                   value={Number(
@@ -732,14 +1032,12 @@ export default function ReportsPage() {
                   description="Payments received on selected date"
                 />
 
-
                 <SummaryCard
                   title="Total Revenue"
                   value={money(dailySales?.total_revenue)}
                   icon={PhilippinePeso}
                   description="Revenue from paid orders"
                 />
-
 
                 <SummaryCard
                   title="Items Sold"
@@ -750,71 +1048,73 @@ export default function ReportsPage() {
                   description="Units from paid orders"
                   accent="orange"
                 />
-
               </div>
-
             )}
-
           </section>
 
+          
 
-          {/* REPORT EXPLANATION */}
-          <section className="report-card mb-8 rounded-2xl border border-[#244B35]/10 bg-[#E8EFE8]/60 p-5">
-
-            <h3 className="font-bold text-[#244B35]">
-              Understanding Your Sales Report
-            </h3>
-
-            <div className="mt-3 grid gap-4 text-xs leading-6 text-gray-600 sm:grid-cols-3">
-
-              <div>
-                <p className="font-bold text-[#244B35]">
-                  Total Orders
-                </p>
-
-                Counts orders created on the selected report date.
-              </div>
-
-
-              <div>
-                <p className="font-bold text-[#244B35]">
-                  Paid Orders and Revenue
-                </p>
-
-                Counts payments received on the selected date. Unpaid orders are not included in revenue.
-              </div>
-
-
-              <div>
-                <p className="font-bold text-[#244B35]">
-                  Items Sold
-                </p>
-
-                Counts the total units from paid, non-cancelled orders.
-              </div>
-
-            </div>
-
-          </section>
-
-
-          {/* TOP-SELLING PRODUCTS AND GRAPH */}
+          {/* SALES PERFORMANCE GRAPH (DATE RANGE) */}
           <section className="report-card mb-8 overflow-hidden rounded-2xl border border-[#244B35]/10 bg-white shadow-sm">
-
             <SectionHeader
-              icon={TrendingUp}
-              title="Top-Selling Products"
-              description="Best-performing product variants based on paid orders."
-            />
+              icon={BarChart3}
+              title="Sales Performance Graph"
+              description="Daily sales revenue and paid order trends across the selected date range."
+            >
+              {/* METRIC TOGGLE */}
+              <div className="no-print inline-flex rounded-xl border border-gray-200 bg-[#FAF9F4] p-1 text-xs font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setChartMetric("revenue")}
+                  className={`rounded-lg px-3 py-1.5 transition ${
+                    chartMetric === "revenue"
+                      ? "bg-[#244B35] text-white shadow-sm"
+                      : "text-gray-600 hover:text-[#244B35]"
+                  }`}
+                >
+                  Revenue (₱)
+                </button>
 
+                <button
+                  type="button"
+                  onClick={() => setChartMetric("orders")}
+                  className={`rounded-lg px-3 py-1.5 transition ${
+                    chartMetric === "orders"
+                      ? "bg-[#D48A43] text-white shadow-sm"
+                      : "text-gray-600 hover:text-[#9B602D]"
+                  }`}
+                >
+                  Paid Orders
+                </button>
+              </div>
+            </SectionHeader>
 
-            {/* DATE RANGE FILTER */}
+            {/* DATE RANGE FILTER + PRESETS */}
             <div className="no-print border-b border-gray-100 bg-[#FAF9F4] p-5">
+              <div className="mb-3 flex flex-wrap items-center gap-2">
+                <span className="text-xs font-semibold text-gray-500">
+                  Quick Range:
+                </span>
+
+                {[
+                  { label: "Today", days: 0 },
+                  { label: "Last 7 Days", days: 6 },
+                  { label: "Last 14 Days", days: 13 },
+                  { label: "Last 30 Days", days: 29 },
+                ].map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => applyDatePreset(preset.days)}
+                    className="rounded-lg border border-[#244B35]/15 bg-white px-2.5 py-1 text-xs font-semibold text-[#244B35] transition hover:bg-[#244B35]/5"
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
 
               <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-
                 <div>
-
                   <label className="mb-1.5 block text-xs font-semibold text-gray-600">
                     Start Date
                   </label>
@@ -828,12 +1128,9 @@ export default function ReportsPage() {
                     }
                     className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#244B35]"
                   />
-
                 </div>
 
-
                 <div>
-
                   <label className="mb-1.5 block text-xs font-semibold text-gray-600">
                     End Date
                   </label>
@@ -848,9 +1145,7 @@ export default function ReportsPage() {
                     }
                     className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#244B35]"
                   />
-
                 </div>
-
 
                 <button
                   onClick={loadReports}
@@ -859,40 +1154,97 @@ export default function ReportsPage() {
                 >
                   Apply Date Range
                 </button>
-
               </div>
-
             </div>
 
+            {/* PERIOD SALES KPI STRIP */}
+            <div className="grid gap-4 border-b border-gray-100 bg-white p-5 sm:grid-cols-3">
+              <div className="rounded-xl border border-[#244B35]/10 bg-[#FAF9F4] p-3.5">
+                <p className="text-xs font-medium text-gray-500">
+                  Total Period Revenue
+                </p>
+                <p className="mt-1 text-lg font-extrabold text-[#244B35]">
+                  {money(salesStats.totalRevenue)}
+                </p>
+                <p className="mt-0.5 text-[11px] text-gray-400">
+                  {salesStats.totalPaidOrders.toLocaleString("en-PH")} paid order(s)
+                </p>
+              </div>
 
-            <div className="border-b border-gray-100 p-5">
+              <div className="rounded-xl border border-[#244B35]/10 bg-[#FAF9F4] p-3.5">
+                <p className="text-xs font-medium text-gray-500">
+                  Daily Average Sales
+                </p>
+                <p className="mt-1 text-lg font-extrabold text-[#244B35]">
+                  {money(salesStats.avgDailyRevenue)}
+                </p>
+                <p className="mt-0.5 text-[11px] text-gray-400">
+                  Across {salesTrend.length} day(s)
+                </p>
+              </div>
 
-              <p className="text-xs text-gray-500">
-                Showing paid product sales from{" "}
-                <strong>{formatDate(startDate)}</strong> to{" "}
+              <div className="rounded-xl border border-[#D48A43]/20 bg-[#FFF9F1] p-3.5">
+                <p className="text-xs font-medium text-[#9B602D]">
+                  Highest Sales Day
+                </p>
+                <p className="mt-1 text-lg font-extrabold text-[#244B35]">
+                  {salesStats.peakDay && Number(salesStats.peakDay.total_revenue) > 0
+                    ? money(salesStats.peakDay.total_revenue)
+                    : "₱0.00"}
+                </p>
+                <p className="mt-0.5 text-[11px] text-gray-500">
+                  {salesStats.peakDay && Number(salesStats.peakDay.total_revenue) > 0
+                    ? formatDate(salesStats.peakDay.date)
+                    : "No paid sales in range"}
+                </p>
+              </div>
+            </div>
+
+            {/* GRAPH BODY */}
+            <div className="p-5">
+              <p className="mb-4 text-xs text-gray-500">
+                Showing daily{" "}
+                <strong>
+                  {chartMetric === "orders" ? "paid orders" : "sales revenue"}
+                </strong>{" "}
+                from <strong>{formatDate(startDate)}</strong> to{" "}
                 <strong>{formatDate(endDate)}</strong>.
               </p>
 
-              <p className="mt-1 text-xs text-gray-400">
-                The graph compares the number of units sold, not revenue.
-              </p>
-
+              {loading && salesTrend.length === 0 ? (
+                <LoadingMessage />
+              ) : salesTrend.length === 0 ? (
+                <EmptyMessage
+                  icon={BarChart3}
+                  title="No sales trend data available"
+                  description="Paid transactions within the selected date range will appear here."
+                />
+              ) : (
+                <SalesTrendChart
+                  data={salesTrend}
+                  metric={chartMetric}
+                />
+              )}
             </div>
+          </section>
 
+          {/* TOP-SELLING PRODUCTS TABLE */}
+          <section className="report-card mb-8 overflow-hidden rounded-2xl border border-[#244B35]/10 bg-white shadow-sm">
+            <SectionHeader
+              icon={TrendingUp}
+              title="Top-Selling Products"
+              description={`Best-performing product variants from ${formatDate(startDate)} to ${formatDate(endDate)}.`}
+            />
 
             {/* BEST SELLER HIGHLIGHT */}
             {bestProduct && (
-
               <div className="border-b border-gray-100 bg-[#FFF9F1] p-5">
-
                 <div className="flex items-center gap-3">
-
                   <div className="rounded-xl bg-[#D48A43]/15 p-3 text-[#B76D32]">
                     <Award size={23} />
                   </div>
 
                   <div className="min-w-0">
-
                     <p className="text-xs font-bold uppercase tracking-wider text-[#B76D32]">
                       Best-Selling Product
                     </p>
@@ -906,135 +1258,26 @@ export default function ReportsPage() {
                       {Number(
                         bestProduct.quantity_sold || 0
                       ).toLocaleString("en-PH")}{" "}
-                      units sold
+                      units sold ({money(bestProduct.total_revenue)})
                     </p>
-
                   </div>
-
                 </div>
-
               </div>
-
             )}
-
-
-            {/* BAR GRAPH */}
-            <div className="border-b border-gray-100 p-5">
-
-              <div className="mb-5 flex items-center justify-between gap-2">
-
-                <div>
-                  <h3 className="font-bold text-[#244B35]">
-                    Product Sales Graph
-                  </h3>
-
-                  <p className="mt-1 text-xs text-gray-400">
-                    Quantity sold per product variant
-                  </p>
-                </div>
-
-                <div className="rounded-lg bg-[#E8EFE8] p-2 text-[#244B35]">
-                  <BarChart3 size={19} />
-                </div>
-
-              </div>
-
-
-              {loading && topProducts.length === 0 ? (
-
-                <LoadingMessage />
-
-              ) : topProducts.length === 0 ? (
-
-                <EmptyMessage
-                  icon={BarChart3}
-                  title="No graph data available"
-                  description="Paid product sales will appear here when transactions are recorded."
-                />
-
-              ) : (
-
-                <div className="space-y-5">
-
-                  {topProducts.map((product, index) => {
-
-                    const quantity = Number(
-                      product.quantity_sold || 0
-                    );
-
-                    const percentage =
-                      (quantity / maximumQuantity) * 100;
-
-                    return (
-
-                      <div
-                        key={`${product.variant_id}-${index}`}
-                        className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2"
-                      >
-
-                        <div className="min-w-0">
-
-                          <p className="truncate text-sm font-semibold text-[#244B35]">
-                            {index + 1}. {product.product_name}
-                          </p>
-
-                          <p className="mt-0.5 truncate text-xs text-gray-400">
-                            {product.variant_name} · {product.unit_label}
-                          </p>
-
-                        </div>
-
-
-                        <p className="text-sm font-bold text-[#244B35]">
-                          {quantity.toLocaleString("en-PH")} sold
-                        </p>
-
-
-                        <div className="col-span-2 h-3 overflow-hidden rounded-full bg-[#F0F1EC]">
-
-                          <div
-                            className="h-full rounded-full bg-[#6D9877] transition-all duration-500"
-                            style={{
-                              width: `${percentage}%`,
-                            }}
-                          />
-
-                        </div>
-
-                      </div>
-
-                    );
-
-                  })}
-
-                </div>
-
-              )}
-
-            </div>
-
 
             {/* TOP SELLING TABLE */}
             {loading && topProducts.length === 0 ? (
-
               <LoadingMessage />
-
             ) : topProducts.length === 0 ? (
-
               <EmptyMessage
                 icon={Package}
                 title="No sales data found"
                 description="Paid product sales within the selected date range will appear here."
               />
-
             ) : (
-
               <div className="overflow-x-auto">
-
                 <table className="w-full min-w-[650px] text-left text-sm">
-
                   <thead className="bg-[#FAF9F4] text-xs uppercase tracking-wide text-gray-500">
-
                     <tr>
                       <th className="px-5 py-4">Rank</th>
                       <th className="px-5 py-4">Product</th>
@@ -1042,109 +1285,75 @@ export default function ReportsPage() {
                       <th className="px-5 py-4">Quantity Sold</th>
                       <th className="px-5 py-4">Revenue</th>
                     </tr>
-
                   </thead>
 
-
                   <tbody className="divide-y divide-gray-100">
-
                     {topProducts.map((product, index) => (
-
                       <tr
                         key={`${product.variant_id}-${index}`}
                         className="hover:bg-[#FAF9F4]/70"
                       >
-
                         <td className="px-5 py-4">
-
                           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#244B35]/10 text-xs font-bold text-[#244B35]">
                             {index + 1}
                           </span>
-
                         </td>
-
 
                         <td className="px-5 py-4 font-semibold text-[#244B35]">
                           {product.product_name}
                         </td>
 
-
                         <td className="px-5 py-4 text-gray-500">
-
                           {product.variant_name}
 
                           <p className="mt-0.5 text-xs text-gray-400">
                             {product.unit_label}
                           </p>
-
                         </td>
-
 
                         <td className="px-5 py-4 font-semibold text-gray-700">
                           {quantityLabel(product.quantity_sold)}
                         </td>
 
-
                         <td className="px-5 py-4 font-semibold text-[#244B35]">
                           {money(product.total_revenue)}
                         </td>
-
                       </tr>
-
                     ))}
-
                   </tbody>
-
                 </table>
-
               </div>
-
             )}
-
 
             <div className="border-t border-gray-100 px-5 py-3 text-xs text-gray-500">
               Showing up to 10 top-selling product variants.
             </div>
-
           </section>
-
 
           {/* CURRENT OUT OF STOCK */}
           <section className="report-card mb-8 overflow-hidden rounded-2xl border border-[#244B35]/10 bg-white shadow-sm">
-
             <SectionHeader
               icon={PackageX}
               title="Currently Out of Stock"
               description="Active product variants with zero current stock."
             >
-
               <span className="rounded-full bg-red-50 px-3 py-1 text-xs font-bold text-red-700">
                 {currentOutOfStock.length} variant(s)
               </span>
-
             </SectionHeader>
 
-
             {loading && currentOutOfStock.length === 0 ? (
-
               <LoadingMessage />
-
             ) : currentOutOfStock.length === 0 ? (
-
               <EmptyMessage
                 icon={Package}
                 title="No products out of stock"
                 description="All active product variants currently have available stock."
               />
-
             ) : (
-
               <div className="overflow-x-auto">
-
                 <table className="w-full min-w-[600px] text-left text-sm">
-
                   <thead className="bg-[#FAF9F4] text-xs uppercase tracking-wide text-gray-500">
-
                     <tr>
                       <th className="px-5 py-4">Product</th>
                       <th className="px-5 py-4">Variant</th>
@@ -1152,19 +1361,14 @@ export default function ReportsPage() {
                       <th className="px-5 py-4">Current Stock</th>
                       <th className="px-5 py-4">Status</th>
                     </tr>
-
                   </thead>
 
-
                   <tbody className="divide-y divide-gray-100">
-
                     {currentOutOfStock.map((item) => (
-
                       <tr
                         key={item.variant_id}
                         className="hover:bg-[#FAF9F4]/70"
                       >
-
                         <td className="px-5 py-4 font-semibold text-[#244B35]">
                           {item.product_name}
                         </td>
@@ -1182,42 +1386,28 @@ export default function ReportsPage() {
                         </td>
 
                         <td className="px-5 py-4">
-
                           <span className="rounded-full bg-red-100 px-2.5 py-1 text-xs font-bold text-red-700">
                             Out of Stock
                           </span>
-
                         </td>
-
                       </tr>
-
                     ))}
-
                   </tbody>
-
                 </table>
-
               </div>
-
             )}
-
           </section>
-
 
           {/* HISTORICAL OUT OF STOCK LOGS */}
           <section className="report-card mb-8 overflow-hidden rounded-2xl border border-[#244B35]/10 bg-white shadow-sm">
-
             <SectionHeader
               icon={ClipboardList}
               title="Out-of-Stock History"
               description="Past sales movements that reduced stock to zero. Restocking does not erase historical records."
             />
 
-
             <div className="no-print border-b border-gray-100 bg-[#FAF9F4] p-5">
-
               <div className="max-w-xs">
-
                 <label className="mb-1.5 block text-xs font-semibold text-gray-600">
                   Historical Event Date
                 </label>
@@ -1231,32 +1421,21 @@ export default function ReportsPage() {
                   }
                   className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#244B35]"
                 />
-
               </div>
-
             </div>
 
-
             {loading && outOfStockLogs.length === 0 ? (
-
               <LoadingMessage />
-
             ) : outOfStockLogs.length === 0 ? (
-
               <EmptyMessage
                 icon={ClipboardList}
                 title="No out-of-stock events for this date"
                 description={`No sale movement reduced stock to zero on ${formatDate(dailyDate)}.`}
               />
-
             ) : (
-
               <div className="overflow-x-auto">
-
                 <table className="w-full min-w-[750px] text-left text-sm">
-
                   <thead className="bg-[#FAF9F4] text-xs uppercase tracking-wide text-gray-500">
-
                     <tr>
                       <th className="px-5 py-4">Product</th>
                       <th className="px-5 py-4">Variant</th>
@@ -1266,39 +1445,29 @@ export default function ReportsPage() {
                       <th className="px-5 py-4">Order</th>
                       <th className="px-5 py-4">Recorded At</th>
                     </tr>
-
                   </thead>
 
-
                   <tbody className="divide-y divide-gray-100">
-
                     {outOfStockLogs.map((log) => (
-
                       <tr
                         key={log.movement_id}
                         className="hover:bg-[#FAF9F4]/70"
                       >
-
                         <td className="px-5 py-4 font-semibold text-[#244B35]">
                           {log.product_name}
                         </td>
 
-
                         <td className="px-5 py-4 text-gray-500">
-
                           {log.variant_name}
 
                           <p className="mt-0.5 text-xs text-gray-400">
                             {log.unit_label}
                           </p>
-
                         </td>
-
 
                         <td className="px-5 py-4 text-gray-600">
                           {log.stock_before}
                         </td>
-
 
                         <td className="px-5 py-4 font-semibold text-red-600">
                           {Math.abs(
@@ -1306,62 +1475,41 @@ export default function ReportsPage() {
                           )}
                         </td>
 
-
                         <td className="px-5 py-4">
-
                           <span className="rounded-full bg-red-100 px-2.5 py-1 text-xs font-bold text-red-700">
                             {log.stock_after}
                           </span>
-
                         </td>
-
 
                         <td className="px-5 py-4 text-gray-600">
                           {log.order_number || "—"}
                         </td>
 
-
                         <td className="px-5 py-4 text-xs text-gray-500">
                           {formatDateTime(log.created_at)}
                         </td>
-
                       </tr>
-
                     ))}
-
                   </tbody>
-
                 </table>
-
               </div>
-
             )}
 
-
             {!loading && outOfStockLogs.length > 0 && (
-
               <div className="border-t border-gray-100 px-5 py-3 text-xs text-gray-500">
                 {outOfStockLogs.length} historical event(s) recorded.
               </div>
-
             )}
-
           </section>
-
 
           {/* LAST UPDATED */}
           {lastUpdated && (
-
             <p className="mt-5 text-right text-xs text-gray-400">
               Last updated: {lastUpdated.toLocaleString("en-PH")}
             </p>
-
           )}
-
         </div>
-
       </main>
-
     </div>
   );
 }
