@@ -148,8 +148,6 @@ export default function HomePage() {
 
               <p className="mt-6 max-w-xl text-base leading-8 text-gray-600">
                 Simplify your everyday store operations with SariSmart.
-                Manage inventory, organize customer orders, and monitor
-                your sales — all in one convenient platform.
               </p>
 
               <div className="mt-8 flex flex-wrap gap-3">
@@ -165,7 +163,7 @@ export default function HomePage() {
                   to="/login"
                   className="inline-flex items-center justify-center rounded-xl border border-[#244B35]/25 bg-white px-6 py-3.5 font-semibold text-[#244B35] transition hover:bg-[#E8EFE8]"
                 >
-                  Store Owner Login
+                  Log In Now
                 </Link>
               </div>
 
@@ -214,9 +212,6 @@ export default function HomePage() {
 
                 {/* Preview Title */}
                 <div className="mt-6">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-[#D48A43]">
-                    Your Store at a Glance
-                  </p>
                   <h3 className="mt-1 text-xl font-bold text-[#244B35]">
                     Everything in one place.
                   </h3>
@@ -399,7 +394,7 @@ export default function HomePage() {
 
         {/* Call to Action */}
         <section className="px-5 pb-16 md:px-10 md:pb-20">
-          <div className="mx-auto max-w-7xl overflow-hidden rounded-3xl bg-[#244B35] px-6 py-12 text-center text-white shadow-xl md:px-12 md:py-16">
+          <div className="mx-auto max-w-3xl overflow-hidden rounded-3xl bg-[#244B35] px-6 py-10 text-center text-white shadow-xl md:px-10 md:py-10">
 
             <div className="mx-auto inline-flex rounded-2xl bg-white/10 p-3">
               <Truck size={29} className="text-[#E8C08D]" />
@@ -408,11 +403,6 @@ export default function HomePage() {
             <h2 className="mx-auto mt-5 max-w-2xl text-3xl font-extrabold leading-tight md:text-4xl">
               Ready to Make Your Store Smarter?
             </h2>
-
-            <p className="mx-auto mt-4 max-w-xl text-sm leading-7 text-green-100">
-              Experience a more organized way to manage everyday
-              retail operations and customer shopping.
-            </p>
 
             <Link
               to="/register"
