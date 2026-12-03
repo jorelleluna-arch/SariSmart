@@ -965,34 +965,7 @@ export default function ReportsPage() {
             )}
           </section>
 
-          <section className="report-card mb-8 rounded-2xl border border-[#244B35]/10 bg-[#E8EFE8]/60 p-5">
-            <h3 className="font-bold text-[#244B35]">
-              Understanding Your Sales Report
-            </h3>
-
-            <div className="mt-3 grid gap-4 text-xs leading-6 text-gray-600 sm:grid-cols-3">
-              <div>
-                <p className="font-bold text-[#244B35]">
-                  Total Orders
-                </p>
-                Counts orders created on the selected report date.
-              </div>
-
-              <div>
-                <p className="font-bold text-[#244B35]">
-                  Paid Orders and Revenue
-                </p>
-                Counts payments received on the selected date. Unpaid orders are not included in revenue.
-              </div>
-
-              <div>
-                <p className="font-bold text-[#244B35]">
-                  Items Sold
-                </p>
-                Counts the total units from paid, non-cancelled orders.
-              </div>
-            </div>
-          </section>
+        
 
           <section className="report-card mb-8 overflow-hidden rounded-2xl border border-[#244B35]/10 bg-white shadow-sm">
             <SectionHeader
